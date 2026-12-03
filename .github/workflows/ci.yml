@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      MORTGAGE_DASHBOARD_DIR: ${{ runner.temp }}/VA_Dashboard
+      MORTGAGE_DASHBOARD_DIR: ${{ github.workspace }}/VA_Dashboard
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -51,6 +51,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mortgage-dashboard-reports
-          path: ${{ runner.temp }}/VA_Dashboard/
+          path: ${{ github.workspace }}/VA_Dashboard/
           if-no-files-found: error
           retention-days: 7
