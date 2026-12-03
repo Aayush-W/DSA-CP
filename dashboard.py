@@ -1,10 +1,14 @@
 """Interactive Streamlit dashboard for the mortgage analytics pipeline outputs.
 
-Run the analytics pipeline first, then start this app with:
+Missing pipeline outputs are generated automatically before the dashboard loads.
+Start the app with:
     streamlit run dashboard.py
 """
+from collections import deque
 from pathlib import Path
 import os
+import subprocess
+import sys
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -36,6 +40,58 @@ st.set_page_config(page_title="Mortgage Default Analytics", page_icon="🏠", la
 def load_tables(directory, file_signature):
     # File modification times keep reruns from reusing tables from an older pipeline run.
     return {name: pd.read_csv(directory / f"{name}.csv") for name in REQUIRED_TABLES}
+
+
+def run_pipeline():
+    script = Path(__file__).resolve().with_name("start.py")
+    source = script.with_name("md_prepared_full.csv")
+    if not source.is_file():
+        st.error(f"Required source dataset not found: {source.name}")
+        st.stop()
+
+    with st.status("Preparing dashboard data with the analytics pipeline...", expanded=True) as status:
+        recent_logs = deque(maxlen=12)
+        log_display = st.empty()
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        process = subprocess.Popen(
+            [sys.executable, "-u", str(script)],
+            cwd=script.parent,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            env=env,
+        )
+        for line in process.stdout:
+            recent_logs.append(line.rstrip())
+            if len(recent_logs) == 1 or len(recent_logs) % 4 == 0:
+                log_display.code("\n".join(recent_logs), language="text")
+        return_code = process.wait()
+
+        if return_code != 0:
+            status.update(label="Analytics pipeline failed", state="error")
+            log_display.code("\n".join(recent_logs), language="text")
+            st.error("The analytics pipeline failed. Review the log above.")
+            st.stop()
+
+        status.update(label="Dashboard data is ready", state="complete")
+        log_display.code("\n".join(recent_logs), language="text")
+
+
+def outputs_are_stale(directory):
+    pipeline_inputs = [
+        Path(__file__).resolve(),
+        Path(__file__).resolve().with_name("start.py"),
+        Path(__file__).resolve().with_name("md_prepared_full.csv"),
+    ]
+    if not all(path.is_file() for path in pipeline_inputs):
+        return False
+    newest_input = max(path.stat().st_mtime_ns for path in pipeline_inputs)
+    oldest_output = min(
+        (directory / f"{name}.csv").stat().st_mtime_ns for name in REQUIRED_TABLES
+    )
+    return oldest_output < newest_input
 
 
 def build_fairness_table(loans):
@@ -75,12 +131,29 @@ missing_files = [
     for name in REQUIRED_TABLES
     if not (OUTPUT_DIR / f"{name}.csv").is_file()
 ]
-if missing_files:
-    st.error(
-        "Dashboard data is missing. Run `python .\\start.py` first. Missing files: "
-        + ", ".join(path.name for path in missing_files)
-    )
-    st.stop()
+stale_outputs = not missing_files and outputs_are_stale(OUTPUT_DIR)
+if missing_files or stale_outputs:
+    if os.environ.get("MORTGAGE_AUTO_RUN_PIPELINE", "1").lower() in {"0", "false", "no"}:
+        if missing_files:
+            st.error(
+                "Dashboard data is missing. Run `python .\\start.py` first. Missing files: "
+                + ", ".join(path.name for path in missing_files)
+            )
+        else:
+            st.error("Dashboard data is outdated. Run `python .\\start.py` to refresh it.")
+        st.stop()
+    run_pipeline()
+    missing_files = [
+        OUTPUT_DIR / f"{name}.csv"
+        for name in REQUIRED_TABLES
+        if not (OUTPUT_DIR / f"{name}.csv").is_file()
+    ]
+    if missing_files:
+        st.error(
+            "The pipeline completed without producing all dashboard tables: "
+            + ", ".join(path.name for path in missing_files)
+        )
+        st.stop()
 
 file_signature = tuple(
     (name, (OUTPUT_DIR / f"{name}.csv").stat().st_mtime_ns) for name in REQUIRED_TABLES
