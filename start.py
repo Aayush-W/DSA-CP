@@ -733,6 +733,4 @@ print(aud.round(4).to_string(index=False))
 fig, ax = plt.subplots(figsize=(8, max(4, 0.25 * len(aud))))
 ax.barh(aud.Grp, aud.False_Positive_Rate); ax.invert_yaxis()
 ax.set_title("False-positive rate by group (creditworthy borrowers wrongly flagged)"); figsave("fairness_fpr")
-print(f"\nDone. Figures in {FIG_DIR}, tables in {DASH_DIR}")git add .github\workflows\ci.yml dashboard.py start.py tests\test_dashboard_startup.py tests\test_pipeline_outputs.py README.md
-git commit -m "Complete CI/CD demo workflow" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
-git push origin main
+print(f"\nDone. Figures in {FIG_DIR}, tables in {DASH_DIR}")
