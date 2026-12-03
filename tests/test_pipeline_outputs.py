@@ -23,7 +23,7 @@ class PipelineOutputTests(unittest.TestCase):
         app = AppTest.from_file(str(dashboard)).run(timeout=60)
 
         self.assertEqual(len(app.exception), 0)
-        self.assertIn("Mortgage Default Analytics", [item.value for item in app.title])
+        self.assertIn("Mortgage Default Analytics CP", [item.value for item in app.title])
 
 
 if __name__ == "__main__":
