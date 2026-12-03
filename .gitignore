@@ -4,6 +4,4 @@ __pycache__/
 .env
 .env.*
 VA_Dashboard/
-md_prepared_full.csv
-md_train.csv
-md_test.csv
+
