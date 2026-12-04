@@ -175,10 +175,7 @@ segments = tables["va_segments"]
 loans = tables["va_loans"]
 
 st.title("Mortgage Default Analytics Dashboard")
-st.caption(
-    "Random Forest is the final model. Other classifiers are retained for "
-    "validation comparison and test-set reference."
-)
+
 
 st.sidebar.header("Explore the results")
 split_options = ["All"] + sorted(loans["DataSplit"].dropna().unique().tolist())
