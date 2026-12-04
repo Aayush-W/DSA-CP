@@ -1,4 +1,5 @@
 import os
+import pickle
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,25 @@ class PipelineOutputTests(unittest.TestCase):
         self.assertEqual(final_model.tolist(), ["Random Forest"])
         self.assertTrue((output_dir / "va_test_final.csv").is_file())
         self.assertTrue((output_dir / "va_loans.csv").is_file())
+
+    def test_final_model_comparisons_are_saved_as_pickles(self):
+        output_dir = Path(
+            os.environ.get("MORTGAGE_DASHBOARD_DIR", str(Path.home() / "VA_Dashboard"))
+        )
+        model_dir = output_dir / "classifier_models"
+        model_files = sorted(model_dir.glob("pipeline_*.pkl"))
+        expected_final_models = {
+            "pipeline_m2_model__logistic.pkl",
+            "pipeline_m2_model__tree.pkl",
+            "pipeline_m2_model__forest.pkl",
+        }
+        self.assertEqual({path.name for path in model_files}, expected_final_models)
+
+        for model_path in model_files:
+            with model_path.open("rb") as model_file:
+                artifact = pickle.load(model_file)
+            self.assertIn("feature_columns", artifact)
+            self.assertTrue(callable(artifact["model"].predict_proba))
 
     def test_dashboard_loads_generated_pipeline_outputs(self):
         dashboard = Path(__file__).resolve().parents[1] / "dashboard.py"

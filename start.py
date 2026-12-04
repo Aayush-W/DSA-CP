@@ -5,7 +5,7 @@ carries it forward. TEST is touched only in the A/B step (Unit 8).
 
 pip install pandas numpy scipy scikit-learn statsmodels matplotlib seaborn streamlit
 """
-import os, warnings
+import os, pickle, warnings
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -34,6 +34,7 @@ SRC_PATH = str(Path(__file__).resolve().parent / "md_prepared_full.csv")  # .csv
 DASH_DIR = Path(os.path.expanduser(os.environ.get("MORTGAGE_DASHBOARD_DIR", "~/VA_Dashboard")))
 DASH_DIR.mkdir(parents=True, exist_ok=True)
 FIG_DIR = DASH_DIR / "figs"; FIG_DIR.mkdir(exist_ok=True)
+MODEL_DIR = DASH_DIR / "classifier_models"; MODEL_DIR.mkdir(exist_ok=True)
 SEED = 20261025
 DATECOL = "ORIG_DTE"        # origination-date column; "" if none
 HOLDOUT = 6
@@ -73,6 +74,8 @@ src = load_source(SRC_PATH)
 missing_cols = [c for c in REQUIRED if c not in src.columns]
 if missing_cols:
     raise SystemExit(f"ERROR: Required variables missing from source: {missing_cols}")
+for model_path in MODEL_DIR.glob("pipeline_*.pkl"):
+    model_path.unlink()
 HASDATE = bool(DATECOL) and DATECOL in src.columns
 print(f"Data check passed. HASDATE={HASDATE}")
 title("Source data check"); src.info(); print(src.head())
@@ -145,13 +148,30 @@ def fit_model(data, stage, variant, ints, noms, kind="lr", pref=1, save=None):
         model = RandomForestClassifier(n_estimators=200, max_features=4, min_samples_leaf=10,
                                        max_depth=20, random_state=SEED, n_jobs=-1)
     model.fit(X[ok_tr], y[ok_tr])
+    if save:
+        model_path = MODEL_DIR / f"pipeline_{stage.lower()}__{variant.lower()}.pkl"
+        with model_path.open("wb") as model_file:
+            pickle.dump(
+                {
+                    "model": model,
+                    "stage": stage,
+                    "variant": variant,
+                    "kind": kind,
+                    "numeric_features": list(ints),
+                    "categorical_features": list(noms),
+                    "feature_columns": list(X.columns),
+                },
+                model_file,
+                protocol=pickle.HIGHEST_PROTOCOL,
+            )
     out = data.loc[~tr, ["RID", "DataSplit", "willDefault"]].copy()
     out["p"] = np.nan
     Xs = X[~tr]; ok = Xs.notna().all(axis=1).values
     if ok.any():
         out.loc[out.index[ok], "p"] = model.predict_proba(Xs[ok])[:, 1]
     score_metrics(out, stage, variant, pref)
-    if save: SCORES[save] = out.reset_index(drop=True)
+    if save:
+        SCORES[save] = out.reset_index(drop=True)
     return model
 
 

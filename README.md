@@ -12,6 +12,8 @@ python -m streamlit run .\dashboard.py
 
 The pipeline writes dashboard CSV and Parquet outputs to `~/VA_Dashboard`. If the dashboard starts without those outputs, it runs `start.py` and shows its progress and recent log lines.
 
+The three final model-comparison estimators are saved as pickle bundles in `~/VA_Dashboard/classifier_models`: Logistic Regression, Decision Tree, and Random Forest. Earlier preprocessing and class-balancing candidate fits are not saved. Each bundle contains the fitted estimator, pipeline stage and variant, and feature-column metadata. The estimator expects the corresponding transformed feature columns, so the pickle alone is not a raw-data scoring pipeline. Only load pickle files created by a trusted run of this project.
+
 ## CI/CD demonstration
 
 ### Continuous integration
@@ -21,7 +23,7 @@ The GitHub Actions workflow at `.github/workflows/ci.yml` runs for pushes, pull 
 1. Installs the dependencies and checks Python syntax/imports.
 2. Tests the dashboard's missing-output behavior.
 3. Runs the full analytics pipeline using `md_prepared_full.csv`.
-4. Verifies that Random Forest is the final model and saves generated reports as a seven-day Actions artifact.
+4. Verifies that Random Forest is the final model, checks the three final-model pickle artifacts, and saves generated reports and models as a seven-day Actions artifact.
 
 Open the repository's **Actions** tab to show the run, its step-by-step logs, and the downloadable report artifact.
 
